@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Selector</title>
+<style>
+  :root {
+    --bg: #212121;
+    --surface: #303030;
+    --menu: #353535;
+    --hover: rgba(255,255,255,.07);
+    --text: #ececec;
+    --muted: #a9a9a9;
+    --border: rgba(255,255,255,.09);
+    --shadow: 0 10px 38px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06);
+    --p1: #8a6bff;
+    --p2: #ff5fcf;
+    --p3: #ffb057;
+    --p4: #45d4ff;
+    --pro-gradient: conic-gradient(from var(--angle), var(--p1), var(--p2), var(--p3), var(--p4), var(--p1));
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #ffffff;
+      --surface: #f4f4f4;
+      --menu: #ffffff;
+      --hover: rgba(0,0,0,.05);
+      --text: #0d0d0d;
+      --muted: #6b6b6b;
+      --border: rgba(0,0,0,.1);
+      --shadow: 0 10px 38px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.07);
+      color-scheme: light;
+    }
+  }
+
+  @property --angle { syntax: '<angle>'; initial-value: 0deg; inherits: true; }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.4 ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: grid;
+    place-items: center;
+  }
+
+  /* keep the selector centered; the menu drops below without shifting it */
+  .selector { position: relative; margin-bottom: 180px; }
+
+  .trigger {
+    --angle: 0deg;
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 10px 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 18px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color .15s;
+  }
+  .trigger:hover, .trigger[aria-expanded="true"] { background: var(--hover); }
+  .trigger:focus-visible { outline: 2px solid var(--p4); outline-offset: 2px; }
+  .brand { font-weight: 500; }
+  .chev { width: 16px; height: 16px; color: var(--muted); transition: transform .2s ease; }
+  .trigger[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+  /* animated label swap */
+  .label-wrap { position: relative; display: inline-block; height: 1.4em; color: var(--muted); }
+  .label { display: inline-block; white-space: nowrap; }
+  .label.leaving { position: absolute; left: 0; top: 0; }
+
+  /* Pro gradient text */
+  .label.pro-text {
+    background: linear-gradient(90deg, var(--p1), var(--p2), var(--p3), var(--p4), var(--p1));
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-weight: 600;
+    animation: text-flow 6s linear infinite;
+  }
+  @keyframes text-flow { to { background-position: 300% 0; } }
+
+  /* ---------- Pro ring + aura on the trigger ---------- */
+  .trigger::before,
+  .trigger::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity .5s ease;
+  }
+  /* 1.5px gradient border (masked) */
+  .trigger::before {
+    inset: 0;
+    padding: 1.5px;
+    background: var(--pro-gradient);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  /* soft blurred aura behind */
+  .trigger::after {
+    inset: 3px;
+    z-index: -1;
+    background: var(--pro-gradient);
+    filter: blur(14px);
+  }
+  .trigger.pro { animation: spin 5s linear infinite; }
+  .trigger.pro::before { opacity: 1; }
+  .trigger.pro::after  { opacity: .32; }
+  @keyframes spin { to { --angle: 360deg; } }
+
+  /* one-shot "charge up" when Pro is selected */
+  .trigger.pro-enter { animation: spin-fast 1.1s cubic-bezier(.2,.7,.2,1), spin 5s linear 1.1s infinite; }
+  .trigger.pro-enter::after { animation: aura-flare 1.3s ease-out; }
+  .trigger.pro-enter::before { animation: ring-in .7s cubic-bezier(.2,.9,.3,1.3); }
+  .trigger.pro-enter .brand,
+  .trigger.pro-enter .label-wrap { animation: nudge .55s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes spin-fast { from { --angle: 0deg; } to { --angle: 720deg; } }
+  @keyframes aura-flare { 0% { opacity: 0; transform: scale(.7); } 30% { opacity: .95; transform: scale(1.15); } 100% { opacity: .32; transform: scale(1); } }
+  @keyframes ring-in { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: scale(1); } }
+  @keyframes nudge { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+
+  /* shockwave + particles layer */
+  .fx { position: fixed; inset: 0; pointer-events: none; z-index: 100; overflow: hidden; }
+  .shock {
+    position: absolute;
+    border-radius: 14px;
+    border: 2px solid transparent;
+    background: var(--pro-gradient) border-box;
+    -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+  }
+  .spark { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform, opacity; }
+  .spark.star { border-radius: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+
+  /* ---------- menu ---------- */
+  .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 50;
+    width: 320px;
+    padding: 6px;
+    border-radius: 16px;
+    background: var(--menu);
+    box-shadow: var(--shadow);
+    transform-origin: top left;
+    opacity: 0;
+    transform: translateY(-4px) scale(.97);
+    visibility: hidden;
+    transition: opacity .14s ease, transform .16s cubic-bezier(.2,.8,.2,1), visibility 0s linear .16s;
+  }
+  .menu.open {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition: opacity .14s ease, transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s;
+  }
+  .menu-heading { padding: 8px 12px 6px; font-size: 13px; color: var(--muted); }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+  }
+  .item:hover, .item:focus-visible { background: var(--hover); }
+  .item-text { flex: 1; min-width: 0; }
+  .item-name { font-size: 14px; }
+  .item-desc { font-size: 13px; color: var(--muted); }
+  .check { width: 18px; height: 18px; opacity: 0; transform: scale(.6); transition: opacity .15s, transform .2s cubic-bezier(.3,1.6,.5,1); }
+  .item[aria-selected="true"] .check { opacity: 1; transform: scale(1); }
+  .item.pro-item .check { color: var(--p2); }
+  .item.pro-item .item-name { position: relative; }
+  .item.pro-item:hover .item-name {
+    background: linear-gradient(90deg, var(--text) 0%, var(--text) 35%, var(--p2) 50%, var(--text) 65%, var(--text) 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: item-shine 1.4s ease-in-out infinite;
+  }
+  @keyframes item-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  .sep { height: 1px; margin: 6px 8px; background: var(--border); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .trigger.pro, .trigger.pro-enter, .label.pro-text { animation: none !important; }
+    .trigger.pro-enter::before, .trigger.pro-enter::after,
+    .trigger.pro-enter .brand, .trigger.pro-enter .label-wrap { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+    <div class="selector" id="selector">
+      <button class="trigger" id="trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu">
+        <span class="brand">ChatGPT</span>
+        <span class="label-wrap" id="labelWrap"><span class="label">5</span></span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="menu" id="menu" role="listbox" aria-label="Model" tabindex="-1">
+        <div class="menu-heading">GPT-5</div>
+        <div id="items"></div>
+      </div>
+    </div>
+
+
+  <div class="fx" id="fx" aria-hidden="true"></div>
+
+<script>
+(() => {
+  const MODES = [
+    { id: 'auto',     name: 'Auto',     label: '5',          desc: 'Decides how long to think' },
+    { id: 'instant',  name: 'Instant',  label: '5 Instant',  desc: 'Answers right away' },
+    { id: 'thinking', name: 'Thinking', label: '5 Thinking', desc: 'Thinks longer for better answers' },
+    { id: 'pro',      name: 'Pro',      label: '5 Pro',      desc: 'Research-grade intelligence', pro: true },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const trigger = $('trigger'), menu = $('menu'), itemsEl = $('items');
+  const labelWrap = $('labelWrap'), fx = $('fx');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const COLORS = ['#8a6bff', '#ff5fcf', '#ffb057', '#45d4ff', '#ffffff'];
+
+  let current = 'auto';
+
+  // ---------- build menu ----------
+  const checkSvg = '<svg class="check" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  itemsEl.innerHTML = MODES.map(m => `
+    <button type="button" class="item${m.pro ? ' pro-item' : ''}" role="option" data-id="${m.id}"
+            aria-selected="${m.id === current}" tabindex="-1">
+      <span class="item-text">
+        <div class="item-name">${m.name}</div>
+        <div class="item-desc">${m.desc}</div>
+      </span>
+      ${checkSvg}
+    </button>`).join('');
+  const items = [...itemsEl.querySelectorAll('.item')];
+
+  // ---------- open / close ----------
+  const isOpen = () => menu.classList.contains('open');
+  function open(focusIdx) {
+    menu.classList.add('open');
+    trigger.setAttribute('aria-expanded', 'true');
+    const i = focusIdx ?? items.findIndex(el => el.dataset.id === current);
+    items[Math.max(0, i)].focus({ preventScroll: true });
+  }
+  function close(returnFocus = true) {
+    if (!isOpen()) return;
+    menu.classList.remove('open');
+    trigger.setAttribute('aria-expanded', 'false');
+    if (returnFocus) trigger.focus({ preventScroll: true });
+  }
+
+  trigger.addEventListener('click', () => isOpen() ? close() : open());
+  trigger.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (isOpen() && !$('selector').contains(e.target)) close(false);
+  });
+
+  menu.addEventListener('keydown', (e) => {
+    const i = items.indexOf(document.activeElement);
+    const go = (n) => { e.preventDefault(); items[(n + items.length) % items.length].focus(); };
+    switch (e.key) {
+      case 'ArrowDown': go(i + 1); break;
+      case 'ArrowUp':   go(i - 1); break;
+      case 'Home':      go(0); break;
+      case 'End':       go(items.length - 1); break;
+      case 'Escape':    e.preventDefault(); close(); break;
+      case 'Tab':       close(false); break;
+    }
+  });
+  items.forEach(el => {
+    el.addEventListener('click', () => { select(el.dataset.id); close(); });
+    el.addEventListener('pointermove', () => el.focus({ preventScroll: true }));
+  });
+
+  // ---------- selection ----------
+  function select(id) {
+    if (id === current) return;
+    const prev = MODES.find(m => m.id === current);
+    const next = MODES.find(m => m.id === id);
+    current = id;
+    items.forEach(el => el.setAttribute('aria-selected', String(el.dataset.id === id)));
+    swapLabel(next);
+
+    trigger.classList.toggle('pro', !!next.pro);
+    if (next.pro && !prev.pro) celebrate();
+  }
+
+  // old label slides up + blurs out, new one rises in, container width morphs
+  function swapLabel(mode) {
+    const old = labelWrap.querySelector('.label:not(.leaving)');
+    const fromW = labelWrap.getBoundingClientRect().width;
+
+    const el = document.createElement('span');
+    el.className = 'label' + (mode.pro ? ' pro-text' : '');
+    el.textContent = mode.label;
+    old.classList.add('leaving');
+    labelWrap.appendChild(el);
+    const toW = el.getBoundingClientRect().width;
+
+    if (reduced.matches) { old.remove(); return; }
+
+    const ease = 'cubic-bezier(.2,.8,.2,1)';
+    labelWrap.animate([{ width: fromW + 'px' }, { width: toW + 'px' }], { duration: 320, easing: ease });
+    old.animate(
+      [{ transform: 'none', opacity: 1, filter: 'blur(0)' },
+       { transform: 'translateY(-70%)', opacity: 0, filter: 'blur(4px)' }],
+      { duration: 220, easing: 'ease-in', fill: 'forwards' }
+    ).finished.then(() => old.remove());
+    el.animate(
+      [{ transform: 'translateY(70%)', opacity: 0, filter: 'blur(4px)' },
+       { transform: 'none', opacity: 1, filter: 'blur(0)' }],
+      { duration: 340, delay: 60, easing: ease, fill: 'backwards' }
+    );
+  }
+
+  // ---------- the Pro moment ----------
+  function celebrate() {
+    if (reduced.matches) return;
+
+    // restart the one-shot charge-up animation
+    trigger.classList.remove('pro-enter');
+    void trigger.offsetWidth;
+    trigger.classList.add('pro-enter');
+    setTimeout(() => trigger.classList.remove('pro-enter'), 1400);
+
+    // wait a beat so the menu has closed and the label is in flight
+    setTimeout(() => {
+      const r = trigger.getBoundingClientRect();
+      shockwave(r);
+      sparks(r);
+    }, 90);
+  }
+
+  function shockwave(r) {
+    const s = document.createElement('div');
+    s.className = 'shock';
+    Object.assign(s.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    fx.appendChild(s);
+    s.animate(
+      [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.35, 1.9)', opacity: 0 }],
+      { duration: 700, easing: 'cubic-bezier(.1,.7,.3,1)' }
+    ).finished.then(() => s.remove());
+  }
+
+  function sparks(r) {
+    const N = 28;
+    for (let i = 0; i < N; i++) {
+      const p = document.createElement('span');
+      const star = Math.random() < .35;
+      const size = star ? 8 + Math.random() * 6 : 2.5 + Math.random() * 3.5;
+      p.className = 'spark' + (star ? ' star' : '');
+      p.style.width = p.style.height = size + 'px';
+      const c = COLORS[i % COLORS.length];
+      p.style.background = c;
+      p.style.boxShadow = star ? 'none' : `0 0 6px ${c}`;
+      fx.appendChild(p);
+
+      // spawn along the pill edge, fly outward
+      const a = (i / N) * Math.PI * 2 + Math.random() * .4;
+      const sx = r.left + r.width / 2 + Math.cos(a) * r.width / 2 - size / 2;
+      const sy = r.top + r.height / 2 + Math.sin(a) * r.height / 2 - size / 2;
+      const dist = 30 + Math.random() * 60;
+      const ex = sx + Math.cos(a) * dist * 1.4;
+      const ey = sy + Math.sin(a) * dist + 18; // slight gravity
+      const rot = (Math.random() - .5) * 360;
+      p.animate(
+        [
+          { transform: `translate(${sx}px, ${sy}px) scale(0) rotate(0deg)`, opacity: 1 },
+          { transform: `translate(${(sx + ex) / 2}px, ${(sy + ey) / 2 - 10}px) scale(1) rotate(${rot / 2}deg)`, opacity: 1, offset: .35 },
+          { transform: `translate(${ex}px, ${ey}px) scale(.2) rotate(${rot}deg)`, opacity: 0 },
+        ],
+        { duration: 750 + Math.random() * 500, easing: 'cubic-bezier(.15,.75,.35,1)' }
+      ).finished.then(() => p.remove());
+    }
+  }
+})();
+</script>
+</body>
+</html>

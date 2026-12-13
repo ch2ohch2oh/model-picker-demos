@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effort Selector</title>
+<style>
+  /* colors sampled from a screen recording of the real picker */
+  :root {
+    --page: #1b1b1e;
+    --pill: #2e2e30;
+    --pill-hover: #363638;
+    --pop: #161616;
+    --pop-border: rgba(255,255,255,.09);
+    --track: #272727;
+    --dot: #535353;
+    --fill: #4b97f5;
+    --fill-dot: #7fb6fe;
+    --fg: #e4e4e6;
+    --title: #d9e7fd;
+    --muted: #838383;
+    --ultra: #a271d7;
+    --focus: #4b97f5;
+    --ultra-gradient: linear-gradient(90deg, #2a429f 0%, #5057b2 12%, #756dc9 25%, #947ad7 42%, #9f73cf 55%, #7e58b5 75%, #7c66c3 100%);
+    --spring: cubic-bezier(.22,.9,.3,1);   /* eases into the stop, no overshoot past the track end */
+    --hover: rgba(255,255,255,.06);
+    --tip-bg: #202020;
+    --knob-shadow: 0 1px 3px rgba(0,0,0,.35);
+    --pop-shadow: 0 12px 32px rgba(0,0,0,.45);
+    --panel: #181818; --win-border: #2b2b2b;
+    --composer: #1f1f1f; --composer-border: #303033; --composer-focus: #45454a;
+    color-scheme: dark;
+  }
+  /* light theme: follows the system unless the demo's Theme button forces one */
+  :root[data-theme="light"] { 
+    --page: #f7f7f8;
+    --pill: #ebebed;
+    --pill-hover: #e2e2e5;
+    --pop: #ffffff;
+    --pop-border: rgba(0,0,0,.08);
+    --track: #ebebed;
+    --dot: #c2c2c6;
+    --fill: #3d8bf2;
+    --fill-dot: rgba(255,255,255,.75);
+    --fg: #1d1d1f;
+    --title: #1f3a66;
+    --muted: #6e6e73;
+    --ultra: #8550c9;
+    --focus: #3d8bf2;
+    --hover: rgba(0,0,0,.05);
+    --tip-bg: #ffffff;
+    --knob-shadow: 0 1px 3px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.08);
+    --pop-shadow: 0 12px 32px rgba(0,0,0,.12);
+    --panel: #f8f8f8; --win-border: #e2e2e4;
+    --composer: #ffffff; --composer-border: #dcdce0; --composer-focus: #b9b9c0;
+    color-scheme: light;
+   }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) { 
+    --page: #f7f7f8;
+    --pill: #ebebed;
+    --pill-hover: #e2e2e5;
+    --pop: #ffffff;
+    --pop-border: rgba(0,0,0,.08);
+    --track: #ebebed;
+    --dot: #c2c2c6;
+    --fill: #3d8bf2;
+    --fill-dot: rgba(255,255,255,.75);
+    --fg: #1d1d1f;
+    --title: #1f3a66;
+    --muted: #6e6e73;
+    --ultra: #8550c9;
+    --focus: #3d8bf2;
+    --hover: rgba(0,0,0,.05);
+    --tip-bg: #ffffff;
+    --knob-shadow: 0 1px 3px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.08);
+    --pop-shadow: 0 12px 32px rgba(0,0,0,.12);
+    --panel: #f8f8f8; --win-border: #e2e2e4;
+    --composer: #ffffff; --composer-border: #dcdce0; --composer-focus: #b9b9c0;
+    color-scheme: light;
+   }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--page);
+    color: var(--fg);
+    font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: grid;
+    place-items: center;
+  }
+
+  /* below center so the popover (which opens upward) has room */
+  /* fixed-width box with the pill pinned to its right edge, so label changes
+     don't re-center (and shift) the pill and popover */
+  .picker { position: relative; display: flex; }
+
+  /* ---------- mock sidebar chat panel (context only, not part of the component) ---------- */
+  .window {
+    display: flex;
+    width: min(420px, calc(100vw - 32px)); height: min(560px, calc(100vh - 110px)); margin-top: 30px;   /* clear of the demo bar */
+    border: 1px solid var(--win-border); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  }
+  .panel { flex: 1; display: flex; flex-direction: column; background: var(--panel); padding: 0 12px 12px; min-width: 0; }
+  .panel-head { display: flex; gap: 2px; height: 35px; align-items: center; }
+  .thread { flex: 1; }
+  .icon-btn {
+    width: 28px; height: 28px; display: grid; place-items: center; flex: none;
+    border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer;
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--fg); }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .env-chip { display: flex; align-items: center; gap: 6px; margin: 0 0 8px 6px; font-size: 12.5px; color: var(--muted); }
+  .env-chip svg { width: 15px; height: 15px; }
+  .composer {
+    padding: 10px 8px 8px; border: 1px solid var(--composer-border); border-radius: 16px;
+    background: var(--composer); transition: border-color .15s;
+  }
+  .composer:focus-within { border-color: var(--composer-focus); }
+  .composer textarea {
+    display: block; width: 100%; resize: none; border: 0; outline: 0; background: none; padding: 0 6px;
+    color: var(--fg); font: inherit; font-size: 13.5px; line-height: 1.45;
+  }
+  .composer textarea::placeholder { color: var(--muted); }
+  .bar { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
+  .bar .grow { flex: 1; }
+  .approve {
+    height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: none;
+    color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .approve:hover { background: var(--hover); color: var(--fg); }
+  .send {
+    width: 28px; height: 28px; display: grid; place-items: center; flex: none; margin-left: 2px;
+    border: 0; border-radius: 50%; background: var(--fill); color: #fff; cursor: pointer;
+    transition: opacity .15s;
+  }
+  .send:disabled { opacity: .45; cursor: default; }
+  .send svg { width: 15px; height: 15px; }
+  /* ---------- pill ---------- */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;            /* plain text at rest, like the real pill */
+    color: var(--fg);
+    font: inherit;
+    font-size: 13.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color .12s;
+  }
+  .pill:hover, .pill[aria-expanded="true"] { background: var(--pill); }
+  .pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .pill .effort { color: var(--muted); transition: color .3s; }
+  .pill.ultra .effort { color: var(--ultra); }
+  .pill .pill-bolt { display: none; width: 13px; height: 13px; margin-right: 1px; color: var(--fg); }
+  .pill.fast .pill-bolt { display: block; }
+
+  /* ---------- popover ---------- */
+  .pop {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    z-index: 10;
+    width: 254px;
+    padding: 14px 12px 12px;
+    border: 1px solid var(--pop-border);
+    border-radius: 16px;
+    background: var(--pop);
+    box-shadow: var(--pop-shadow);
+    transform-origin: bottom right;
+    opacity: 0;
+    transform: translateY(4px) scale(.98);
+    visibility: hidden;
+    transition: opacity .14s ease, transform .16s cubic-bezier(.2,.8,.2,1), visibility 0s linear .16s;
+  }
+  .pop.open {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition: opacity .14s ease, transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s;
+  }
+
+  /* ---------- fast toggle ---------- */
+  .bolt {
+    position: absolute; top: 9px; left: 8px;
+    width: 28px; height: 28px; display: grid; place-items: center;
+    border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer;
+    transition: color .25s, background-color .15s;
+  }
+  .bolt:hover { background: var(--hover); }
+  .bolt:focus-visible { outline: 1px solid var(--focus); }
+  .bolt svg { width: 16px; height: 16px; }
+  .bolt svg path { fill: transparent; transition: fill .2s; }
+  .bolt[aria-pressed="true"] { color: var(--fill); }
+  .bolt[aria-pressed="true"] svg path { fill: currentColor; }
+  .pop.ultra .bolt[aria-pressed="true"] { color: var(--ultra); }
+
+  .tip {
+    position: absolute; left: 0; bottom: calc(100% + 6px);
+    padding: 5px 9px; border-radius: 7px;
+    background: var(--tip-bg); border: 1px solid var(--pop-border);
+    font-size: 12px; line-height: 1.35; color: var(--fg); white-space: nowrap;
+    opacity: 0; transform: translateY(2px); pointer-events: none;
+    transition: opacity .12s, transform .12s;
+  }
+  .tip span { display: block; color: var(--muted); }
+  .bolt:hover + .tip { opacity: 1; transform: none; transition-delay: .35s; }
+
+  /* ---------- header ---------- */
+  .head { text-align: center; margin-bottom: 14px; }
+  .title { font-size: 15px; font-weight: 500; color: var(--title); height: 20px; transition: color .3s; }
+  .pop.ultra .title { color: var(--ultra); }
+  .title span { display: inline-block; }
+  .sub { position: relative; height: 19px; margin-top: 1px; }
+  .sub > * { position: absolute; left: 50%; top: 0; translate: -50% 0; white-space: nowrap; transition: opacity .2s, transform .2s; }
+  .model-link {
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 0 4px; border: 0; border-radius: 4px; background: none;
+    color: var(--muted); font: inherit; cursor: pointer;
+  }
+  .model-link:hover { color: var(--fg); }
+  .model-link:focus-visible { outline: 1px solid var(--focus); }
+  .model-link svg { width: 12px; height: 12px; }
+  .warning { color: var(--muted); opacity: 0; transform: translateY(3px); pointer-events: none; }
+  .sub.warn .warning { opacity: 1; transform: none; }
+  .sub.warn .model-link { opacity: 0; transform: translateY(-3px); pointer-events: none; }
+
+  /* ---------- slider ---------- */
+  .slider {
+    --knob: 28px;
+    position: relative;
+    height: 24px;
+    margin: 0 1px;
+    cursor: pointer;
+    touch-action: none;
+    outline: none;
+  }
+  .track { position: absolute; inset: 0; border-radius: 12px; background: var(--track); overflow: hidden; }
+
+  /* everything left of the knob */
+  .fill {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: var(--knob);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: width .3s var(--spring);
+  }
+  .slider.dragging .fill, .slider.no-anim .fill { transition: none; }
+  .fill > * { position: absolute; left: 0; top: 0; bottom: 0; width: var(--track-w, 100%); }
+  .fill-blue { background: var(--fill); }
+  .fill-ultra { background: var(--ultra-gradient); opacity: 0; transition: opacity .25s; }
+  .slider.ultra .fill-ultra { opacity: 1; }
+
+  /* Fast and Ultra: the same particles stream out from behind the knob toward the left */
+  /* spans the full track (clipped by the fill) so particles don't shift as the fill resizes */
+  .fast-parts { opacity: 0; transition: opacity .25s; }
+  .slider.fast .fast-parts, .slider.ultra .fast-parts { opacity: 1; transition-delay: .15s; }
+  .lane {
+    position: absolute; inset: 0;
+    animation: lane var(--dur) linear infinite var(--delay) paused;
+  }
+  .slider.fast .lane, .slider.ultra .lane { animation-play-state: running; }
+  .slider:not(.ultra) .lane.extra { display: none; }
+  @keyframes lane {
+    0%   { transform: translateX(100%); opacity: 0; }
+    8%   { transform: translateX(92%);  opacity: 1; }
+    92%  { transform: translateX(8%);   opacity: 1; }
+    100% { transform: translateX(0);    opacity: 0; }
+  }
+  .lane i {
+    position: absolute; left: 0;
+    width: 3px; height: 3px; border-radius: 50%;
+    background: rgba(255,255,255,.72); box-shadow: 0 0 5px rgba(255,255,255,.35);
+  }
+
+  /* stop dots */
+  .dot {
+    position: absolute; top: 50%;
+    width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
+    background: var(--dot);
+    transition: background-color .2s, opacity .2s;
+  }
+  .dot.in { background: var(--fill-dot); }
+  .slider.ultra .dot { opacity: 0; }
+  .slider.fast .dot.in { animation: tick-out .4s cubic-bezier(.5,0,.9,.4) forwards; animation-delay: calc(var(--n) * 25ms); }
+  @keyframes tick-out { to { translate: -85px 0; scale: .75; opacity: 0; } }
+  .dot.returning { animation: tick-in .32s cubic-bezier(.2,.8,.2,1) backwards !important; animation-delay: calc(var(--n) * 30ms) !important; }
+  @keyframes tick-in { from { translate: 10px 0; scale: .75; opacity: 0; } }
+
+  .knob {
+    position: absolute; top: 50%; left: 0;
+    width: var(--knob); height: var(--knob); margin-top: calc(var(--knob) / -2);
+    border-radius: 50%; background: #fff;
+    box-shadow: var(--knob-shadow);
+    transition: left .3s var(--spring), scale .15s ease;
+    z-index: 1;
+  }
+  .slider.dragging .knob { transition: scale .15s ease; scale: 1.08; }
+  .slider.no-anim .knob { transition: none; }
+  .slider:focus-visible .knob { box-shadow: 0 0 0 3px var(--focus); }
+
+  /* ---------- Ultra landing ---------- */
+  /* lingering state: purple-tinted popover edge and a soft glow around the knob */
+  .pop { transition: opacity .14s ease, transform .16s cubic-bezier(.2,.8,.2,1), visibility 0s linear .16s, border-color .5s, box-shadow .5s; }
+  .pop.open { transition: opacity .14s ease, transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s, border-color .5s, box-shadow .5s; }
+  .pop.ultra { border-color: rgba(162,113,215,.28); box-shadow: var(--pop-shadow), 0 0 28px rgba(140,100,220,.10); }
+  .slider.ultra .knob { box-shadow: var(--knob-shadow), 0 0 12px rgba(162,113,215,.55); }
+  .knob { transition: left .3s var(--spring), scale .15s ease, box-shadow .4s ease; }
+  .shock {
+    position: absolute; left: 0; top: 0; width: 28px; height: 28px; margin: -14px 0 0 -14px;
+    border-radius: 50%; border: 2px solid #a271d7;
+  }
+
+  /* hide the regular track particles while an effect is gathering energy */
+  /* during the charge-up: without Fast, no particles until liftoff; with Fast, the existing
+     particles keep flowing (and slow down), only Ultra's extra ones wait for liftoff */
+  .slider.charging:not(.fast) .fast-parts { opacity: 0 !important; transition: none; }
+  .slider.charging .lane.extra { display: none; }
+
+  /* full-page overlay the landing effects draw on */
+  .fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
+
+  /* ---------- demo controls (not part of the component) ---------- */
+  .demo-bar {
+    position: fixed; top: 18px; left: 50%; translate: -50% 0; z-index: 20;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+    width: min(760px, calc(100vw - 32px));
+    font-size: 12px; color: var(--muted);
+  }
+  .replay {
+    padding: 5px 12px; border: 0; border-radius: 999px;
+    background: #7d55c4; color: #fff; font: inherit; font-weight: 500; cursor: pointer;
+  }
+  .replay:hover { background: #8d63d6; }
+  .theme-btn {
+    padding: 4px 11px; border: 1px solid var(--pop-border); border-radius: 999px;
+    background: transparent; color: var(--muted); font: inherit; cursor: pointer;
+  }
+  .theme-btn:hover { color: var(--fg); }
+
+  /* burst out of the knob on landing on Ultra */
+  .burst { position: absolute; top: 50%; width: 0; height: 0; z-index: 2; pointer-events: none; }
+  .burst span { position: absolute; left: 0; top: 0; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; }
+
+  /* ---------- model list view ---------- */
+  .view[hidden] { display: none; }
+  .list-head { display: flex; align-items: center; gap: 6px; margin: -2px 0 8px; }
+  .back { width: 24px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+  .back:hover { background: var(--hover); color: var(--fg); }
+  .back svg { width: 14px; height: 14px; }
+  .list-title { font-weight: 500; }
+  .model { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+  .model:hover, .model:focus-visible { background: var(--hover); outline: none; }
+  .model svg { width: 14px; height: 14px; visibility: hidden; }
+  .model[aria-selected="true"] svg { visibility: visible; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .knob, .fill, .pop { transition: none !important; }
+    .lane, .dot { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="demo-bar" id="demoBar">
+    <button type="button" class="replay" id="playBtn">▶ Play demo</button>
+    <button type="button" class="theme-btn" id="themeBtn">Theme: Auto</button>
+  </div>
+  <canvas class="fx" id="fx" aria-hidden="true"></canvas>
+
+  <div class="window">
+    <aside class="panel" aria-label="Chat">
+      <div class="panel-head">
+        <button class="icon-btn" type="button" aria-label="New chat"><svg viewBox="0 0 16 16" fill="none"><rect x="2.5" y="4.5" width="9" height="9" rx="2" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 2.5h6a2 2 0 0 1 2 2v6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+        <button class="icon-btn" type="button" aria-label="More"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.1"/><circle cx="8" cy="8" r="1.1"/><circle cx="12.5" cy="8" r="1.1"/></svg></button>
+      </div>
+      <div class="thread"></div>
+
+      <div class="env-chip">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="3.5" width="10" height="7" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M1.5 12.5h13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        Work locally
+      </div>
+      <div class="composer">
+        <textarea id="prompt" rows="2" placeholder="Ask for follow-up changes" aria-label="Message"></textarea>
+        <div class="bar">
+          <button class="icon-btn plus" type="button" aria-label="Add context"><svg viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+          <button class="approve" type="button">Approve for me</button>
+          <span class="grow"></span>
+          <div class="picker" id="picker">
+            <div class="pop" id="pop" role="dialog" aria-label="Model and reasoning effort">
+              <div class="view" id="effortView">
+                <button class="bolt" id="bolt" type="button" aria-pressed="false" aria-label="Enable fast mode">
+                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9 1.8 3.6 9h4l-1 5.2L12.4 7h-4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                </button>
+                <div class="tip" role="tooltip">1.5x speed<span>More usage</span></div>
+                <div class="head">
+                  <div class="title" id="title"><span></span></div>
+                  <div class="sub" id="sub">
+                    <button class="model-link" id="modelLink" type="button">
+                      <span id="modelName"></span>
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <span class="warning" aria-live="polite">Consumes usage limits faster</span>
+                  </div>
+                </div>
+                <div class="slider" id="slider" role="slider" tabindex="0" aria-label="Reasoning effort" aria-valuemin="0">
+                  <div class="track">
+                    <div class="fill" id="fill">
+                      <div class="fill-blue"></div>
+                      <div class="fill-ultra"></div>
+                      <div class="fast-parts" id="fastParts"></div>
+                    </div>
+                  </div>
+                  <div class="knob" id="knob"></div>
+                </div>
+              </div>
+
+              <div class="view" id="modelView" hidden>
+                <div class="list-head">
+                  <button class="back" id="back" type="button" aria-label="Back">
+                    <svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <span class="list-title">Model</span>
+                </div>
+                <div id="models" role="listbox" aria-label="Model"></div>
+              </div>
+            </div>
+
+            <button class="pill" id="pill" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop">
+              <svg class="pill-bolt" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.8 3.6 9h4l-1 5.2L12.4 7h-4z" fill="currentColor"/></svg>
+              <span id="pillModel"></span><span class="effort" id="pillEffort"></span>
+            </button>
+          </div>
+          <button class="icon-btn" type="button" aria-label="Voice input"><svg viewBox="0 0 16 16" fill="none"><rect x="5.5" y="2" width="5" height="8" rx="2.5" stroke="currentColor" stroke-width="1.2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+          <button class="send" id="send" type="button" aria-label="Send" disabled><svg viewBox="0 0 16 16" fill="none"><path d="M8 12.5v-9M4 7.5l4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+<script>
+(() => {
+  const LEVELS = ['Light', 'Medium', 'High', 'Extra High', 'Max', 'Ultra'];
+  const ULTRA = LEVELS.length - 1;
+  const MODELS = ['GPT-6.3 Astra'];
+
+  const $ = (id) => document.getElementById(id);
+  const picker = $('picker'), pill = $('pill'), pop = $('pop');
+  const slider = $('slider'), knob = $('knob'), fill = $('fill'), titleEl = $('title');
+  const sub = $('sub'), bolt = $('bolt');
+  const effortView = $('effortView'), modelView = $('modelView');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const sysLight = matchMedia('(prefers-color-scheme: light)');
+  const isLight = () => { const t = document.documentElement.dataset.theme; return t ? t === 'light' : sysLight.matches; };
+  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const last = LEVELS.length - 1;
+
+  let level = 0, model = MODELS[0], fast = false;
+
+  // ---------- geometry ----------
+  slider.setAttribute('aria-valuemax', last);
+  const dots = [];
+  for (let i = 1; i <= last; i++) {          // stop 0 is always under the knob
+    const d = document.createElement('span');
+    d.className = 'dot';
+    d.dataset.i = i;
+    d.style.setProperty('--n', i);
+    slider.insertBefore(d, knob);
+    dots.push(d);
+  }
+  const knobSize = () => knob.offsetWidth;
+  const travel = () => slider.clientWidth - knobSize() + 4;     // knob overhangs the track 2px each end
+  const xFor = (i) => -2 + (i / last) * travel();
+  function layout() {
+    slider.style.setProperty('--track-w', slider.clientWidth + 'px');
+    dots.forEach(d => { d.style.left = (xFor(+d.dataset.i) + knobSize() / 2) + 'px'; });
+  }
+  function place(x) {
+    knob.style.left = x + 'px';                 // not a transform: scale effects must not scale the offset
+    fill.style.width = (x + knobSize()) + 'px';
+  }
+
+  // ---------- state -> UI ----------
+  let warnTimer = null;
+  function setLevel(i, { animate = true } = {}) {
+    i = Math.max(0, Math.min(last, i));
+    const changed = i !== level;
+    const wasUltra = level === ULTRA;
+    level = i;
+    slider.setAttribute('aria-valuenow', i);
+    slider.setAttribute('aria-valuetext', LEVELS[i]);
+    if (changed || !titleEl.textContent) swapText(titleEl, LEVELS[i], animate && changed);
+
+    dots.forEach(d => {
+      const inside = +d.dataset.i <= i;
+      if (fast && !inside && d.classList.contains('in')) replay(d, 'returning');
+      d.classList.toggle('in', inside);
+    });
+
+    const ultra = i === ULTRA;
+    slider.classList.toggle('ultra', ultra);
+    pop.classList.toggle('ultra', ultra);
+    if (ultra && !wasUltra && changed) enterUltra();
+    if (!ultra && wasUltra) { sub.classList.remove('warn'); clearTimeout(warnTimer); cancelFx(); }
+    renderPill(animate && changed);
+  }
+
+  function swapText(container, text, animate) {
+    const span = container.firstElementChild;
+    span.textContent = text;
+    if (animate && !reduced.matches) {
+      span.animate(
+        [{ opacity: 0, transform: 'translateY(3px)', filter: 'blur(2px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+        { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }
+      );
+    }
+  }
+
+  function renderPill(animate) {
+    $('pillModel').textContent = model;
+    $('modelName').textContent = model;
+    const eff = $('pillEffort');
+    eff.textContent = LEVELS[level];
+    pill.classList.toggle('ultra', level === ULTRA);
+    pill.classList.toggle('fast', fast);
+    if (animate && !reduced.matches) eff.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 200 });
+  }
+
+  function replay(el, cls) {
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), 700);
+  }
+
+  // ---------- Ultra: rocket launch ----------
+  // The landing is a timeline built from DOM animations on the knob / title / popover and
+  // canvas "actors" drawn on a full-page overlay, so nothing moves the layout and the
+  // rocket can leave the popover's bounds.
+
+  function enterUltra() {
+    cancelFx();
+    sub.classList.add('warn');               // the subtitle briefly turns into a usage warning
+    clearTimeout(warnTimer);
+    warnTimer = setTimeout(() => sub.classList.remove('warn'), 2400);
+    if (reduced.matches || !isOpen()) return;
+    rocketLaunch();
+  }
+
+  // ---- bookkeeping so leaving Ultra (or replaying) cleanly stops everything ----
+  let fxTimers = [], fxAnims = [];
+  function later(ms, fn) { fxTimers.push(setTimeout(() => { if (level === ULTRA && isOpen()) fn(); }, ms)); }
+  function track(anim) { fxAnims.push(anim); return anim; }
+  function cancelFx() {
+    fxTimers.forEach(clearTimeout); fxTimers = [];
+    fxAnims.forEach(a => a.cancel()); fxAnims = [];
+    actors = [];
+    slider.classList.remove('charging');
+    slider.querySelectorAll('.lane').forEach(l => l.getAnimations().forEach(a => { a.playbackRate = 1; }));
+    slider.querySelectorAll('.burst, .shock').forEach(n => n.remove());
+  }
+
+  // ---- canvas overlay ----
+  const cv = $('fx'), g = cv.getContext('2d');
+  function sizeCanvas() {
+    const d = devicePixelRatio || 1;
+    cv.width = innerWidth * d; cv.height = innerHeight * d;
+    g.setTransform(d, 0, 0, d, 0, 0);
+  }
+  sizeCanvas();
+  addEventListener('resize', sizeCanvas);
+  let actors = [], raf = 0;
+  function spawn(actor, delay = 0) {
+    actor.start = performance.now() + delay;
+    actors.push(actor);
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    actors = actors.filter(a => now < a.start || a.draw(now - a.start) !== false);
+    raf = actors.length ? requestAnimationFrame(frame) : 0;
+    if (!raf) g.clearRect(0, 0, innerWidth, innerHeight);
+  }
+
+  // ---- geometry in page coordinates ----
+  function geo() {
+    const r = slider.getBoundingClientRect(), k = knobSize();
+    return { r, k, kx: r.left + xFor(last) + k / 2, ky: r.top + r.height / 2, dotX: (i) => r.left + xFor(i) + k / 2 };
+  }
+  function clipTrack(G, behindKnob = false) {
+    g.beginPath(); g.roundRect(G.r.left, G.r.top, G.r.width, G.r.height, 12); g.clip();
+    if (behindKnob) { g.beginPath(); g.rect(G.r.left - 1, G.r.top - 1, G.kx - G.k / 2 + 3 - G.r.left, G.r.height + 2); g.clip(); }
+  }
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const easeIn = (p) => p * p * p;
+  const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+
+  // generic particle system: rate(t) = particles/second while t < dur
+  function system({ dur, rate, make, clip, blend = 'source-over' }) {
+    const ps = []; let lastT = 0, acc = 0;
+    return {
+      ps,
+      draw(t) {
+        const dt = Math.min(50, t - lastT) / 1000; lastT = t;
+        if (t < dur) { acc += rate(t) * dt; while (acc >= 1) { acc--; ps.push(Object.assign({ age: 0, drag: 1, grav: 0 }, make(t))); } }
+        g.save(); if (clip) clip(); g.globalCompositeOperation = blend;
+        for (let i = ps.length - 1; i >= 0; i--) {
+          const p = ps[i];
+          p.age += dt * 1000;
+          if (p.age >= p.life) { ps.splice(i, 1); continue; }
+          p.vx *= p.drag; p.vy *= p.drag; p.vy += p.grav * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          p.render(p, p.age / p.life);
+        }
+        g.restore();
+        return t < dur || ps.length > 0;
+      },
+    };
+  }
+
+  // ================= shared DOM beats =================
+  const glowRest = () => `${cssVar('--knob-shadow')}, 0 0 12px rgba(162,113,215,.55)`;
+  function sweep(delay = 0, duration = 650) {          // purple gradient wipes in from the knob
+    track(slider.querySelector('.fill-ultra').animate(
+      [{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0)' }],
+      { duration, delay, easing: 'cubic-bezier(.25,.8,.25,1)', fill: 'backwards' }
+    ));
+  }
+  function knobPop(from = 1) {
+    track(knob.animate([
+      { scale: String(from), boxShadow: '0 0 0 0 rgba(162,113,215,0)' },
+      { scale: '1.28', boxShadow: '0 0 0 7px rgba(162,113,215,.35), 0 0 32px rgba(200,150,255,.95)', offset: .22 },
+      { scale: '.94', offset: .55 },
+      { scale: '1', boxShadow: glowRest() },
+    ], { duration: 700, easing: 'cubic-bezier(.3,.7,.4,1)' }));
+  }
+  function knobCharge(duration, toScale = 1) {       // glow builds up before the release
+    return track(knob.animate([
+      { scale: '1', boxShadow: '0 0 0 0 rgba(162,113,215,0)' },
+      { scale: String(toScale), boxShadow: '0 0 0 3px rgba(162,113,215,.45), 0 0 26px rgba(200,150,255,.95)' },
+    ], { duration, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'forwards' }));
+  }
+  function tremble(duration, amp, ramp = false) {
+    const n = Math.max(4, Math.round(duration / 28)), kf = [];
+    for (let i = 0; i <= n; i++) {
+      const a = (i === 0 || i === n) ? 0 : amp * (ramp ? i / n : 1);
+      kf.push({ translate: `${rand(-a, a).toFixed(2)}px ${rand(-a, a).toFixed(2)}px` });
+    }
+    track(knob.animate(kf, { duration, easing: 'linear' }));
+  }
+  function titlePop() {
+    track(titleEl.firstElementChild.animate([
+      { transform: 'scale(1)', textShadow: '0 0 0 rgba(162,113,215,0)' },
+      { transform: 'scale(1.2)', textShadow: '0 0 16px rgba(200,150,255,.95)', offset: .3 },
+      { transform: 'scale(1)', textShadow: '0 0 0 rgba(162,113,215,0)' },
+    ], { duration: 750, easing: 'cubic-bezier(.3,1.4,.5,1)' }));
+  }
+  function popFlare(strength = 1) {
+    const base = cssVar('--pop-shadow');
+    track(pop.animate([
+      { boxShadow: `${base}, 0 0 0 rgba(140,100,220,0)` },
+      { boxShadow: `${base}, 0 0 ${40 + 30 * strength}px rgba(150,105,235,${.25 + .2 * strength})`, offset: .25 },
+      { boxShadow: `${base}, 0 0 28px rgba(140,100,220,.10)` },
+    ], { duration: 1200, easing: 'ease-out' }));
+    track(pill.animate([{ boxShadow: '0 0 0 0 rgba(162,113,215,.6)' }, { boxShadow: '0 0 0 9px rgba(162,113,215,0)' }], { duration: 700, easing: 'ease-out' }));
+  }
+  function rush(mult = 5, duration = 1000) {           // track particles speed up, then ease back
+    const anims = [...slider.querySelectorAll('.lane')].flatMap(l => l.getAnimations());
+    const t0 = performance.now();
+    (function ramp(now) {
+      const k = Math.min(1, (now - t0) / duration);
+      anims.forEach(a => { a.playbackRate = 1 + (mult - 1) * (1 - k) * (1 - k); });
+      if (k < 1) requestAnimationFrame(ramp);
+    })(t0);
+  }
+  function slowParticles(to, duration) {             // particles ease toward a slower speed
+    const anims = [...slider.querySelectorAll('.lane')].flatMap(l => l.getAnimations());
+    const t0 = performance.now();
+    (function ramp(now) {
+      const k = Math.min(1, (now - t0) / duration), e = k * k * (3 - 2 * k);
+      if (!slider.classList.contains('charging')) return;   // launch (or cancel) takes over
+      anims.forEach(a => { a.playbackRate = 1 + (to - 1) * e; });
+      if (k < 1) requestAnimationFrame(ramp);
+    })(t0);
+  }
+  function shockwaves(n = 2) {
+    const cx = xFor(last) + knobSize() / 2;
+    for (let i = 0; i < n; i++) {
+      const ring = document.createElement('div');
+      ring.className = 'shock';
+      ring.style.left = cx + 'px';
+      ring.style.top = '12px';
+      slider.appendChild(ring);
+      ring.animate(
+        [{ transform: 'scale(1)', opacity: i ? .5 : .9, borderWidth: '2px' },
+         { transform: `scale(${3.4 - i * .8})`, opacity: 0, borderWidth: '.5px' }],
+        { duration: 800, delay: i * 110, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'backwards' }
+      ).finished.then(() => ring.remove());
+    }
+  }
+  function burst(N = 30, reach = 1) {
+    const b = document.createElement('div');
+    b.className = 'burst';
+    b.style.left = (xFor(last) + knobSize() / 2) + 'px';
+    slider.appendChild(b);
+    const colors = ['#7d55c4', '#6c5ac6', '#a271d7', '#5a5fc4', '#c9a8ff'];
+    for (let k = 0; k < N; k++) {
+      const p = document.createElement('span');
+      const white = k % 6 === 0;
+      const ring = (k % 2 ? rand(24, 34) : rand(38, 52)) * reach;
+      const a = (k / N) * Math.PI * 2 - Math.PI / 2 + rand(-.18, .18);
+      const size = white ? 3 : rand(4, 6.5);
+      p.style.width = p.style.height = size + 'px';
+      p.style.margin = `${-size / 2}px 0 0 ${-size / 2}px`;
+      p.style.background = white ? (isLight() ? '#8550c9' : '#fff') : colors[k % colors.length];
+      if (white && !isLight()) p.style.boxShadow = '0 0 6px rgba(255,255,255,.8)';
+      b.appendChild(p);
+      p.animate([
+        { transform: 'scale(.25)', opacity: 0, easing: 'cubic-bezier(.25,1,.5,1)' },
+        { transform: 'scale(1.3)', opacity: .95, offset: .18, easing: 'cubic-bezier(.2,1,.4,1)' },
+        { transform: `translate(${Math.cos(a) * ring}px, ${Math.sin(a) * ring + (white ? 6 : 0)}px) scale(.5)`, opacity: 0 },
+      ], { duration: white ? 950 : 780, delay: (k % 4) * 8, fill: 'both' });
+    }
+    setTimeout(() => b.remove(), 1100);
+  }
+
+  // ================= canvas actors =================
+  function trackFlash(G, duration = 320) {
+    return { draw(t) {
+      const p = t / duration; if (p >= 1) return false;
+      g.save(); clipTrack(G);
+      g.fillStyle = `rgba(245,238,255,${.9 * (1 - p) * (1 - p)})`;
+      g.fillRect(G.r.left, G.r.top, G.r.width, G.r.height);
+      g.restore();
+    } };
+  }
+  function radialFlash(G, R = 80, duration = 480) {
+    return { draw(t) {
+      const p = t / duration; if (p >= 1) return false;
+      const rad = R * (.35 + .65 * easeOut(p));
+      const grd = g.createRadialGradient(G.kx, G.ky, 0, G.kx, G.ky, rad);
+      const light = isLight();
+      grd.addColorStop(0, light ? `rgba(190,150,255,${.8 * (1 - p)})` : `rgba(255,255,255,${.95 * (1 - p)})`);
+      grd.addColorStop(.35, light ? `rgba(162,113,215,${.35 * (1 - p)})` : `rgba(200,160,255,${.6 * (1 - p)})`);
+      grd.addColorStop(1, 'rgba(120,80,220,0)');
+      g.save(); g.globalCompositeOperation = light ? 'source-over' : 'lighter';
+      g.fillStyle = grd; g.beginPath(); g.arc(G.kx, G.ky, rad, 0, Math.PI * 2); g.fill();
+      g.restore();
+    } };
+  }
+  // light-speed streaks shooting left out from behind the knob
+  function streaks(G, n = 40, duration = 750) {
+    const span = G.kx - G.r.left;
+    const list = Array.from({ length: n }, () => ({
+      y: rand(G.r.top + 3, G.r.bottom - 3), off: rand(0, span), v: rand(900, 2000),
+      L: rand(40, 150), w: rand(.8, 2.2),
+      c: ['255,255,255', '214,196,255', '170,200,255'][Math.floor(rand(0, 3))],
+    }));
+    return { draw(t) {
+      if (t >= duration) return false;
+      const grow = clamp01(t / 120), shrink = clamp01((duration - t) / 220);
+      g.save(); clipTrack(G, true); g.lineCap = 'round';
+      list.forEach(s => {
+        const head = G.kx - ((s.off + s.v * t / 1000) % (span + s.L));
+        const len = s.L * grow * shrink;
+        const grd = g.createLinearGradient(head, 0, head + len, 0);
+        grd.addColorStop(0, `rgba(${s.c},.95)`); grd.addColorStop(1, `rgba(${s.c},0)`);
+        g.strokeStyle = grd; g.lineWidth = s.w;
+        g.beginPath(); g.moveTo(head, s.y); g.lineTo(head + Math.max(1, len), s.y); g.stroke();
+      });
+      g.restore();
+    } };
+  }
+  function smoke(x, y, duration, rate, spread = 1) {
+    return system({
+      dur: duration, rate: typeof rate === 'function' ? rate : () => rate,
+      make: () => ({ x: x + rand(-4, 4), y: y + rand(-2, 6), vx: rand(-170, 60) * spread, vy: rand(-25, 30) * spread, life: rand(600, 1100), drag: .955, r0: rand(3, 5), r1: rand(10, 18), shade: rand(150, 190),
+        render(p, a) {
+          g.fillStyle = isLight() ? `rgba(110,95,150,${.2 * (1 - a)})` : `rgba(${p.shade},${p.shade - 15},${p.shade + 40},${.32 * (1 - a)})`;
+          g.beginPath(); g.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * easeOut(a), 0, Math.PI * 2); g.fill();
+        } }),
+    });
+  }
+  function twinkle(x, y, size = 9, duration = 600) {
+    return { draw(t) {
+      const p = t / duration; if (p >= 1) return false;
+      const s = size * Math.sin(Math.PI * p);
+      g.save(); g.translate(x, y); g.rotate(p * 1.2);
+      if (isLight()) g.fillStyle = '#8550c9';
+      else { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(235,225,255,.95)'; }
+      g.beginPath();
+      for (let i = 0; i < 8; i++) { const r = i % 2 ? s * .22 : s; const a = i * Math.PI / 4; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); g.fill();
+      g.restore();
+    } };
+  }
+
+  // energy motes drawn into the knob, faster as the charge builds
+  function intake(G, duration) {
+    return system({
+      dur: duration, rate: (t) => 30 + 170 * (t / duration), blend: isLight() ? 'source-over' : 'lighter',
+      make: () => {
+        const a = rand(0, Math.PI * 2), d = rand(30, 48), life = rand(260, 420);
+        const x = G.kx + Math.cos(a) * d, y = G.ky + Math.sin(a) * d * .8;
+        return { x, y, vx: (G.kx - x) / (life / 1000), vy: (G.ky - y) / (life / 1000), life,
+          render(p, k) {
+            g.fillStyle = `rgba(${isLight() ? '133,80,201' : '215,195,255'},${.85 * Math.sin(Math.PI * k)})`;
+            g.beginPath(); g.arc(p.x, p.y, 1.3, 0, Math.PI * 2); g.fill();
+          } };
+      },
+    });
+  }
+
+  // a small original rocket: white body, purple nose + fins, porthole, flickering flame
+  function drawRocket(x, y, rot, scale, flame) {
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(scale, scale);
+    const fl = g.createLinearGradient(0, 6, 0, 6 + flame);
+    const light = isLight();
+    if (light) { fl.addColorStop(0, 'rgba(200,170,255,1)'); fl.addColorStop(.35, 'rgba(162,113,215,.9)'); fl.addColorStop(1, 'rgba(125,85,196,0)'); }
+    else { fl.addColorStop(0, 'rgba(255,255,255,1)'); fl.addColorStop(.35, 'rgba(214,180,255,.95)'); fl.addColorStop(1, 'rgba(140,90,230,0)'); }
+    g.fillStyle = fl; g.beginPath(); g.moveTo(-3.2, 6); g.quadraticCurveTo(0, 6 + flame * 1.15, 3.2, 6); g.fill();
+    g.fillStyle = '#7d55c4';
+    g.beginPath(); g.moveTo(-4.5, 1); g.lineTo(-9, 9); g.lineTo(-4, 7); g.fill();
+    g.beginPath(); g.moveTo(4.5, 1); g.lineTo(9, 9); g.lineTo(4, 7); g.fill();
+    g.fillStyle = '#f4f1fb';
+    g.beginPath(); g.moveTo(0, -12); g.bezierCurveTo(6.5, -7, 6, 2, 4.4, 7); g.lineTo(-4.4, 7); g.bezierCurveTo(-6, 2, -6.5, -7, 0, -12); g.fill();
+    if (light) { g.strokeStyle = 'rgba(60,40,110,.45)'; g.lineWidth = .9; g.stroke(); }   // white body needs an edge on a light page
+    g.fillStyle = '#a271d7';
+    g.beginPath(); g.moveTo(0, -12); g.bezierCurveTo(3, -9.6, 4.2, -7.6, 4.7, -6); g.lineTo(-4.7, -6); g.bezierCurveTo(-4.2, -7.6, -3, -9.6, 0, -12); g.fill();
+    g.fillStyle = '#5a5fc4'; g.strokeStyle = '#ffffff'; g.lineWidth = 1;
+    g.beginPath(); g.arc(0, -1.5, 2.1, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.restore();
+  }
+  function rocket(G) {
+    const duration = 1000;
+    let tail = { x: G.kx, y: G.ky };
+    const exhaust = system({
+      dur: duration * .85, rate: () => 160, blend: isLight() ? 'source-over' : 'lighter',
+      make: () => ({ x: tail.x + rand(-2, 2), y: tail.y, vx: rand(-70, 70), vy: rand(120, 300), life: rand(220, 420),
+        c: isLight() ? (Math.random() < .4 ? '133,80,201' : '162,113,215') : (Math.random() < .4 ? '255,255,255' : '190,150,255'),
+        render(p, a) { g.fillStyle = `rgba(${p.c},${1 - a})`; g.beginPath(); g.arc(p.x, p.y, 1.4 * (1 - a) + .4, 0, Math.PI * 2); g.fill(); } }),
+    });
+    const trail = system({
+      dur: duration * .85, rate: () => 70,
+      make: () => ({ x: tail.x + rand(-2, 2), y: tail.y + 2, vx: rand(-14, 14), vy: rand(10, 40), life: rand(700, 1100), drag: .97, r0: 2, r1: rand(7, 11),
+        render(p, a) { g.fillStyle = isLight() ? `rgba(120,100,170,${.22 * (1 - a)})` : `rgba(175,160,215,${.28 * (1 - a)})`; g.beginPath(); g.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * easeOut(a), 0, Math.PI * 2); g.fill(); } }),
+    });
+    let ended = false;
+    return { draw(t) {
+      const s = Math.min(t, duration) / 1000;
+      const x = G.kx + 26 * s * s + Math.sin(t / 45) * 1.2 * (1 - s);
+      const y = G.ky - (50 * s + 430 * s * s);
+      const rot = Math.atan2(52 * s, 50 + 860 * s) + Math.sin(t / 60) * .05;
+      const fade = 1 - clamp01((t - duration * .78) / (duration * .22));
+      const scale = 1.15 * (1 - .45 * clamp01((t - duration * .55) / (duration * .45)));
+      tail = { x: x - Math.sin(rot) * 8 * scale, y: y + Math.cos(rot) * 8 * scale };
+      const alive = [trail.draw(t), exhaust.draw(t)].some(Boolean);
+      if (t < duration) {
+        g.save(); g.globalAlpha = fade; drawRocket(x, y, rot, scale, rand(9, 17)); g.restore();
+      } else if (!ended) { ended = true; spawn(twinkle(x, y, 10, 650)); }
+      return t < duration || alive;
+    } };
+  }
+  // ================= the launch =================
+  function rocketLaunch() {
+    const G = geo(), ARRIVE = 260, CHARGE = 750, T = ARRIVE + CHARGE;
+    slider.classList.add('charging');                  // regular particles wait for liftoff
+    sweep(T, 380);                                     // purple arrives with the launch
+    later(ARRIVE, () => {
+      const charge = knobCharge(CHARGE, .9);           // knob compresses, glow builds
+      tremble(CHARGE, 1.4, true);                      // rumble builds
+      spawn(intake(G, CHARGE));
+      slowParticles(.3, CHARGE);                       // with Fast on, the flow holds its breath
+      spawn(smoke(G.kx, G.ky + 9, CHARGE, (t) => 4 + 34 * (t / CHARGE), .7));   // light, below the knob, so the ring stays readable
+      later(CHARGE, () => {
+        charge.cancel();
+        slider.classList.remove('charging');
+        spawn(radialFlash(G, 70, 380));                // full charge releases with a flash
+        spawn(rocket(G));
+        spawn(smoke(G.kx, G.ky + 6, 160, 150, 1.6));   // liftoff billow
+        knobPop(.9); shockwaves(2); burst(26);
+        spawn(trackFlash(G, 260));
+        spawn(streaks(G, 34, 700), 40);
+        rush(7, 1200);
+        popFlare(1.2);
+      });
+    });
+    later(T + 260, titlePop);
+  }
+
+  // ---------- fast mode ----------
+  // 9 particles for Fast; Ultra adds 15 more for a denser sparkle field
+  for (let i = 0; i < 24; i++) {
+    const lane = document.createElement('div');
+    lane.className = i < 9 ? 'lane' : 'lane extra';
+    const dur = 0.9 + Math.random() * 0.9;
+    lane.style.setProperty('--dur', dur + 's');
+    lane.style.setProperty('--delay', (-Math.random() * dur) + 's');
+    const p = document.createElement('i');
+    p.style.top = (4 + Math.random() * 15) + 'px';
+    p.style.opacity = (0.5 + Math.random() * 0.5).toFixed(2);
+    lane.appendChild(p);
+    $('fastParts').appendChild(lane);
+  }
+  function setFast(on) {
+    fast = on;
+    bolt.setAttribute('aria-pressed', String(on));
+    bolt.setAttribute('aria-label', on ? 'Enable standard mode' : 'Enable fast mode');
+    slider.classList.toggle('fast', on);
+    if (!on && !reduced.matches) dots.filter(d => d.classList.contains('in')).forEach(d => replay(d, 'returning'));
+    renderPill(false);
+  }
+  bolt.addEventListener('click', () => setFast(!fast));
+
+  // ---------- dragging / clicking ----------
+  let dragging = false;
+  function pointerToX(e) {
+    const r = slider.getBoundingClientRect();
+    return Math.max(xFor(0), Math.min(xFor(last), e.clientX - r.left - knobSize() / 2));
+  }
+  const nearest = (x) => Math.round(((x + 2) / travel()) * last);
+
+  slider.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    slider.focus({ preventScroll: true });
+    dragging = true;
+    slider.setPointerCapture(e.pointerId);
+    const target = nearest(pointerToX(e));
+    setLevel(target);
+    place(xFor(target));                     // a tap springs to the stop...
+    setTimeout(() => { if (dragging) slider.classList.add('dragging'); }, 120);
+  });
+  slider.addEventListener('pointermove', (e) => {
+    if (!dragging || !slider.classList.contains('dragging')) return;
+    const x = pointerToX(e);
+    place(x);                                // ...a drag follows the pointer freely
+    setLevel(nearest(x));
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    slider.classList.remove('dragging');
+    place(xFor(level));
+  };
+  slider.addEventListener('pointerup', endDrag);
+  slider.addEventListener('pointercancel', endDrag);
+
+  slider.addEventListener('keydown', (e) => {
+    const map = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
+    let i = null;
+    if (e.key in map) i = level + map[e.key];
+    else if (e.key === 'Home') i = 0;
+    else if (e.key === 'End') i = last;
+    if (i === null) return;
+    e.preventDefault();
+    setLevel(i);
+    place(xFor(level));
+  });
+
+  // ---------- open / close ----------
+  const isOpen = () => pop.classList.contains('open');
+  function open() {
+    showView('effort');
+    pop.classList.add('open');
+    pill.setAttribute('aria-expanded', 'true');
+    layout();
+    slider.classList.add('no-anim');           // no slide-in on open
+    place(xFor(level));
+    void knob.offsetWidth;
+    slider.classList.remove('no-anim');
+    slider.focus({ preventScroll: true });
+  }
+  function close(returnFocus = true) {
+    if (!isOpen()) return;
+    pop.classList.remove('open');
+    pill.setAttribute('aria-expanded', 'false');
+    sub.classList.remove('warn');
+    if (returnFocus) pill.focus({ preventScroll: true });
+  }
+  pill.addEventListener('click', () => isOpen() ? close() : open());
+  document.addEventListener('pointerdown', (e) => {
+    if (isOpen() && !picker.contains(e.target) && !$('demoBar').contains(e.target)) close(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !isOpen()) return;
+    if (!modelView.hidden) { showView('effort'); $('modelLink').focus(); }
+    else close();
+  });
+
+  // ---------- model list ----------
+  const checkSvg = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function showView(which) {
+    effortView.hidden = which !== 'effort';
+    modelView.hidden = which !== 'model';
+  }
+  $('modelLink').addEventListener('click', () => {
+    $('models').innerHTML = MODELS.map(m =>
+      `<button type="button" class="model" role="option" aria-selected="${m === model}" data-m="${m}">${m}${checkSvg}</button>`
+    ).join('');
+    showView('model');
+    $('models').querySelector('[aria-selected="true"]')?.focus();
+  });
+  $('back').addEventListener('click', () => { showView('effort'); $('modelLink').focus(); });
+  $('models').addEventListener('click', (e) => {
+    const b = e.target.closest('.model');
+    if (!b) return;
+    model = b.dataset.m;
+    renderPill(false);
+    showView('effort');
+    layout();
+    place(xFor(level));
+    $('modelLink').focus();
+  });
+
+  // ---------- demo: scripted tour of the whole component ----------
+  const playBtn = $('playBtn');
+  let demoTimers = null;
+  function stopDemo() {
+    if (!demoTimers) return;
+    demoTimers.forEach(clearTimeout);
+    demoTimers = null;
+    playBtn.textContent = '▶ Play demo';
+  }
+  function playDemo() {
+    stopDemo();
+    const timers = demoTimers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const go = (i) => { setLevel(i); place(xFor(i)); };
+    playBtn.textContent = '■ Stop';
+
+    // reset: closed, Light, Fast off
+    if (fast) setFast(false);
+    close(false);
+    setLevel(0, { animate: false });
+
+    at(250, open);                                            // 1. open the popover
+    [1, 2, 3, 4].forEach((i, n) => at(900 + n * 650, () => go(i)));   // 2. step up to Max
+    at(3850, () => setFast(true));                            // 3. Fast on
+    at(4800, () => go(last));                                 // 4. Ultra: charge + rocket launch
+    at(7600, () => { demoTimers = null; playBtn.textContent = '▶ Play demo'; });
+  }
+  playBtn.addEventListener('click', () => demoTimers ? stopDemo() : playDemo());
+  // any real interaction with the picker hands control back to the user
+  picker.addEventListener('pointerdown', stopDemo, true);
+  picker.addEventListener('keydown', stopDemo, true);
+
+  const THEMES = ['auto', 'light', 'dark'];
+  $('themeBtn').addEventListener('click', () => {
+    const cur = document.documentElement.dataset.theme || 'auto';
+    const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+    if (next === 'auto') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = next;
+    $('themeBtn').textContent = 'Theme: ' + next[0].toUpperCase() + next.slice(1);
+  });
+  // mock composer: send enables when there's text (demo only)
+  $('prompt').addEventListener('input', (e) => { $('send').disabled = !e.target.value.trim(); });
+  $('send').addEventListener('click', () => { $('prompt').value = ''; $('send').disabled = true; });
+
+  setLevel(0, { animate: false });
+})();
+</script>
+</body>
+</html>
