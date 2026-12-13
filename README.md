@@ -7,7 +7,9 @@ Hand-built recreations of two AI model-picker components, each one a single depe
 | **Effort picker** | [`codex-mode-selector.html`](codex-mode-selector.html) | A model + reasoning-effort slider in a sidebar chat panel, with Fast mode and a rocket-launch animation for the top "Ultra" level |
 | **Model selector** | [`index.html`](index.html) | A ChatGPT-style model dropdown (Auto / Instant / Thinking / Pro) with a celebratory animation when Pro is picked |
 
-Open either file in a browser. There's no build step or server.
+**Live demos:** [Effort picker](https://ch2ohch2oh.github.io/model-picker-demos/codex-mode-selector.html), [Model selector](https://ch2ohch2oh.github.io/model-picker-demos/)
+
+To run them locally, open either file in a browser. There's no build step or server.
 
 ## Effort picker
 
