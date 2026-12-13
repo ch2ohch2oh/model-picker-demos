@@ -132,6 +132,10 @@
     color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
   }
   .approve:hover { background: var(--hover); color: var(--fg); }
+  /* keep the bar on one line on narrow screens: the label truncates, everything else holds its size */
+  .approve { min-width: 0; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar > :not(.approve):not(.grow) { flex-shrink: 0; }
+  @media (max-width: 440px) { .bar .mic { display: none; } }
   .send {
     width: 28px; height: 28px; display: grid; place-items: center; flex: none; margin-left: 2px;
     border: 0; border-radius: 50%; background: var(--fill); color: #fff; cursor: pointer;
@@ -438,7 +442,7 @@
               <span id="pillModel"></span><span class="effort" id="pillEffort"></span>
             </button>
           </div>
-          <button class="icon-btn" type="button" aria-label="Voice input"><svg viewBox="0 0 16 16" fill="none"><rect x="5.5" y="2" width="5" height="8" rx="2.5" stroke="currentColor" stroke-width="1.2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
+          <button class="icon-btn mic" type="button" aria-label="Voice input"><svg viewBox="0 0 16 16" fill="none"><rect x="5.5" y="2" width="5" height="8" rx="2.5" stroke="currentColor" stroke-width="1.2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
           <button class="send" id="send" type="button" aria-label="Send" disabled><svg viewBox="0 0 16 16" fill="none"><path d="M8 12.5v-9M4 7.5l4-4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
       </div>
