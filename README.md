@@ -9,14 +9,6 @@ Hand-built recreations of two AI model-picker components, each one a single depe
 
 Open either file in a browser. There's no build step or server.
 
-## Reference recording
-
-This is the original component the effort picker is modeled on, recorded in VS Code:
-
-![Recording of the reference effort picker](reference/codex-picker-recording.gif)
-
-Full-quality video: [`reference/codex-picker-recording.mov`](reference/codex-picker-recording.mov)
-
 ## Effort picker
 
 - **Popover:** a pill in the composer opens a popover with the current effort level, the model name, and a six-stop slider (Light, Medium, High, Extra High, Max, Ultra).
@@ -30,7 +22,7 @@ Full-quality video: [`reference/codex-picker-recording.mov`](reference/codex-pic
 - **Demo:** **▶ Play demo** runs a scripted tour: it steps through every level, turns on Fast mode, then lands on Ultra. Touching the picker hands control back to you.
 - **Reduced motion:** the animations are skipped when the system's reduce-motion setting is on.
 
-Colors and timings were sampled from the reference recording. The effects are drawn on a full-page canvas overlay, so they never shift the layout.
+Colors and timings were matched by eye to the original component. The effects are drawn on a full-page canvas overlay, so they never shift the layout.
 
 ## Notes
 
