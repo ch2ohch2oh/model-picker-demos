@@ -11,6 +11,9 @@ Open either file in a browser. There's no build step or server.
 
 ## Effort picker
 
+![Effort picker demo: stepping through the levels, turning on Fast mode, then landing on Ultra for the rocket launch](docs/effort-picker-demo.gif)
+
+
 - **Popover:** a pill in the composer opens a popover with the current effort level, the model name, and a six-stop slider (Light, Medium, High, Extra High, Max, Ultra).
 - **Slider:** you can click, drag, or use the arrow keys. A blue fill tracks the knob, and the knob eases into each stop without overshooting.
 - **Fast mode:** the lightning button turns on Fast mode. The stop dots inside the fill slide away and particles stream out from behind the knob.
